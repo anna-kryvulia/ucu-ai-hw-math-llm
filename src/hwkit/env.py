@@ -112,6 +112,27 @@ def _register_restored(paths: Paths, run_dir: Path) -> None:
         _upsert_registry(paths.outputs / REGISTRY, run_dir.name, eval_name, cfg or {}, values)
 
 
+def load_hf_token() -> bool:
+    """Put the Hugging Face token into HF_TOKEN (needed for the gated google/gemma-3-4b-it and to publish models).
+    Kaggle: Add-ons -> Secrets -> HF_TOKEN. Colab: the Secrets panel. Mac: `hf auth login` once."""
+    if os.environ.get("HF_TOKEN"):
+        return True
+    token = None
+    platform = detect_platform()
+    try:
+        if platform == "kaggle":
+            from kaggle_secrets import UserSecretsClient  # type: ignore
+            token = UserSecretsClient().get_secret("HF_TOKEN")
+        elif platform == "colab":
+            from google.colab import userdata  # type: ignore
+            token = userdata.get("HF_TOKEN")
+    except Exception as e:                         # secret not defined or not attached to this notebook
+        print(f"HF_TOKEN not found: {e}")
+    if token:
+        os.environ["HF_TOKEN"] = token
+    return bool(token)
+
+
 def seed_everything(seed: int = 42) -> None:
     random.seed(seed)
     os.environ["PYTHONHASHSEED"] = str(seed)

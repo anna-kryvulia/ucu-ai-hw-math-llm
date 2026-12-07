@@ -44,7 +44,8 @@ def _now() -> str:
 
 
 class Run:
-    def __init__(self, run_id: str, cfg: dict | None, paths: Paths, use_wandb: bool | None = None):
+    def __init__(self, run_id: str, cfg: dict | None, paths: Paths, use_wandb: bool | None = None,
+                 verbose: bool = True):
         self.id = run_id
         self.paths = paths
         self.dir = paths.runs / run_id
@@ -57,7 +58,8 @@ class Run:
         self._wandb = None
         if use_wandb if use_wandb is not None else self.cfg.get("wandb", False):
             self._init_wandb()
-        print(f"run '{run_id}' at {self.dir}  done: {list(self.stages) or 'nothing yet'}")
+        if verbose:
+            print(f"run '{run_id}' at {self.dir}  done: {list(self.stages) or 'nothing yet'}")
 
     # ----- stages -----
     @property

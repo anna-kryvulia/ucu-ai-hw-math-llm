@@ -50,4 +50,5 @@ def per_skill_table(df: pd.DataFrame, preds: dict[str, list]) -> pd.DataFrame:
     table = pd.DataFrame(cols)
     table.insert(0, "n", df["skill"].value_counts())
     table.loc["ALL"] = [len(df)] + [correct(df, p).mean() for p in preds.values()]
+    table["n"] = table["n"].astype(int)
     return table

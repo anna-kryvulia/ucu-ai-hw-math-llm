@@ -1,0 +1,110 @@
+"""Generation worker, started by hwkit.llm.generate() in its own process.
+
+    python -m hwkit.vllm_worker --model <hf id or path> --input requests.jsonl --output outputs.jsonl --engine vllm
+
+Engines:
+    vllm    vLLM in float32, tensor-parallel over all visible GPUs (Kaggle "GPU T4 x2"). A T4 has no bfloat16 and
+            vLLM refuses float16 for Gemma 3 (activations overflow), so float32 it is: 17 GB of weights, split
+            over the two T4s.
+    hf      Hugging Face transformers in float32 with device_map="auto"; slower fallback when vLLM is missing.
+    dummy   no model: answers "Відповідь: 0" or a program printing 0; tests the pipeline on a laptop.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+
+
+def load_requests(path: Path) -> list[dict]:
+    with open(path) as f:
+        return [json.loads(line) for line in f]
+
+
+def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int) -> tuple[list[list[str]], int, int]:
+    import torch
+    from vllm import LLM, SamplingParams
+
+    gpus = max(torch.cuda.device_count(), 1)
+    llm = LLM(model=model, dtype="float32", tensor_parallel_size=gpus, max_model_len=max_model_len,
+              gpu_memory_utilization=0.90, enable_prefix_caching=True, limit_mm_per_prompt={"image": 0},
+              seed=seed)
+    params = [SamplingParams(n=r["n"], temperature=r["temperature"], top_p=r["top_p"], max_tokens=r["max_tokens"],
+                             seed=seed + i if r["temperature"] > 0 else None) for i, r in enumerate(reqs)]
+    outs = llm.chat([r["messages"] for r in reqs], sampling_params=params, use_tqdm=False)
+    texts = [[c.text for c in o.outputs] for o in outs]
+    tokens = sum(len(c.token_ids) for o in outs for c in o.outputs)
+    return texts, tokens, gpus
+
+
+def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, batch_size: int = 16):
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    torch.manual_seed(seed)
+    tok = AutoTokenizer.from_pretrained(model)
+    tok.padding_side = "left"
+    lm = AutoModelForCausalLM.from_pretrained(model, dtype=torch.float32, device_map="auto")
+    lm.eval()
+    prompts = [tok.apply_chat_template(r["messages"], tokenize=False, add_generation_prompt=True) for r in reqs]
+    order = sorted(range(len(reqs)), key=lambda i: len(prompts[i]))     # similar lengths in one batch: less padding
+    texts: list[list[str]] = [[] for _ in reqs]
+    tokens = 0
+    for start in range(0, len(order), batch_size):
+        idx = order[start:start + batch_size]
+        groups: dict[tuple, list[int]] = {}
+        for i in idx:                                  # one generate() call per sampling setting
+            r = reqs[i]
+            groups.setdefault((r["n"], r["temperature"], r["top_p"], r["max_tokens"]), []).append(i)
+        for (n, temp, top_p, max_tokens), ids in groups.items():
+            enc = tok([prompts[i] for i in ids], return_tensors="pt", padding=True, add_special_tokens=False)
+            enc = enc.to(lm.device)
+            with torch.no_grad():
+                gen = lm.generate(**enc, max_new_tokens=max_tokens, do_sample=temp > 0,
+                                  temperature=temp if temp > 0 else None, top_p=top_p if temp > 0 else None,
+                                  top_k=None, num_return_sequences=n, pad_token_id=tok.pad_token_id)
+            new = gen[:, enc["input_ids"].shape[1]:]
+            decoded = tok.batch_decode(new, skip_special_tokens=True)
+            tokens += int((new != tok.pad_token_id).sum())
+            for j, i in enumerate(ids):
+                texts[i] = decoded[j * n:(j + 1) * n]
+    return texts, tokens, max(torch.cuda.device_count(), 1)
+
+
+def run_dummy(reqs: list[dict]):
+    def answer(r):
+        text = r["messages"][0]["content"]
+        return "```python\nprint(0)\n```" if "Python" in text else "Відповідь: 0"
+    return [[answer(r)] * r["n"] for r in reqs], 0, 0
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--input", required=True, type=Path)
+    ap.add_argument("--output", required=True, type=Path)
+    ap.add_argument("--engine", default="vllm", choices=["vllm", "hf", "dummy"])
+    ap.add_argument("--max-model-len", type=int, default=4096)
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+
+    reqs = load_requests(args.input)
+    start = time.time()
+    if args.engine == "vllm":
+        texts, tokens, gpus = run_vllm(args.model, reqs, args.max_model_len, args.seed)
+    elif args.engine == "hf":
+        texts, tokens, gpus = run_hf(args.model, reqs, args.max_model_len, args.seed)
+    else:
+        texts, tokens, gpus = run_dummy(reqs)
+    with open(args.output, "w") as f:
+        for r, t in zip(reqs, texts):
+            f.write(json.dumps({"key": r["key"], "outputs": t}, ensure_ascii=False) + "\n")
+    stats = {"engine": args.engine, "model": args.model, "gpus": gpus, "requests": len(reqs),
+             "samples": sum(len(t) for t in texts), "output_tokens": tokens, "seconds": round(time.time() - start, 1)}
+    (args.output.parent / "stats.json").write_text(json.dumps(stats, indent=2))
+    print(json.dumps(stats))
+
+
+if __name__ == "__main__":
+    main()

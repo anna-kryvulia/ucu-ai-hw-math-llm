@@ -120,6 +120,14 @@ Competition rules:
   rounding, reducing fractions. On 2026-12-07 the public LB top was 1.000 (5 teams), many at 0.996+.
 - Compute: Kaggle T4 16 GB, no bfloat16; Gemma 3 can overflow in float16 (use a library that handles it, e.g.
   Unsloth, or check outputs are not empty or garbled). Use vLLM / batched generation.
+- Answer kind rule (holds for all 160 non-integer train answers): a non-integer answer is a decimal when the
+  statement contains a decimal number, else a fraction a/b (`926 : 1000` gives `463/500`). `answers.canonical(text,
+  statement)` applies it to the model's number (formatting only).
+- Validation: `results/split.csv`, 4 folds stratified by skill, fold 0 = 382 rows; folds 1-3 = few-shot pool and
+  fine-tuning data. Standard error about 0.015 at accuracy 0.90.
+- Engine: vLLM refuses float16 for Gemma 3 and T4 has no bfloat16, so vLLM runs in float32 with tensor parallel
+  over Kaggle "GPU T4 x2", installed in its own venv (needs a driver for CUDA 13; else the transformers fallback).
+  HF token as Kaggle secret `HF_TOKEN` (google/gemma-3-4b-it is gated; MamayLM is not).
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

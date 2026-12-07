@@ -15,6 +15,8 @@ src/hwkit/      helpers shared by all notebooks
   tracker.py      runs: stages done, history, metrics, experiments.csv (crash-safe)
   download.py     gets the competition data (Kaggle API) on Colab or the Mac
   answers.py      canonical answer format (1220, 17.7, 9/10); reads the answer out of a model output
+  llm.py          prompts per strategy, generation in a worker process, running the model's programs, voting
+  vllm_worker.py  the generation process: vLLM (float32 on 2 x T4), transformers fallback, dummy for tests
   split.py        load_split(): fixed validation split (fold 0); scores(): accuracy, per skill
   submission.py   writes and checks the Kaggle submission CSV
 scripts/        status, collect_results, clean_notebook
@@ -33,6 +35,18 @@ data/, outputs/ local only, git-ignored
     version's output to the next session: finished runs are restored automatically.
   - Colab: put `KAGGLE_API_TOKEN` in Colab Secrets; the data is downloaded once and cached on Google
     Drive (`MyDrive/ucu-hw4/`), and outputs are saved on Drive.
+
+## Generation
+
+`llm.generate()` writes the requests to `outputs/runs/gen_<model>/gen/<stage>/requests.jsonl`, starts
+`hwkit.vllm_worker` in its own process (the engine log goes to `worker.log` there, not to the notebook) and reads
+`outputs.jsonl`. A stage that is already on disk is loaded instead of generated again. On Kaggle vLLM is installed
+into its own virtual environment (`llm.install_vllm`), so its torch build does not replace the notebook's.
+To test a notebook's pipeline on the Mac without a GPU:
+
+```bash
+HWKIT_ENGINE=dummy python3 -m jupyter nbconvert --to notebook --execute notebooks/02_prompting.ipynb --output-dir /tmp
+```
 
 ## Runs
 

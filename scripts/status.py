@@ -14,4 +14,6 @@ from hwkit.env import get_paths  # noqa: E402
 from hwkit.tracker import status  # noqa: E402
 
 pd.set_option("display.width", 200)
-print(status(get_paths(mount_drive=False)).to_string(index=False))
+table = status(get_paths(mount_drive=False))
+if table is not None:
+    print(table.to_string(index=False))

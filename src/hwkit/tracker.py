@@ -169,11 +169,15 @@ def load_registry(paths: Paths) -> pd.DataFrame:
     return pd.read_csv(f) if f.exists() else pd.DataFrame()
 
 
-def status(paths: Paths) -> pd.DataFrame:
+def status(paths: Paths) -> pd.DataFrame | None:
     """Table of every run: finished stages, last epoch, has checkpoint, val metrics.
     Look at this after a crash to see what still needs to run."""
     rows = []
-    for d in sorted(p for p in paths.runs.iterdir() if p.is_dir()):
+    run_dirs = sorted(p for p in paths.runs.iterdir() if p.is_dir())
+    if not run_dirs:
+        print("no runs yet")
+        return None
+    for d in run_dirs:
         stages = json.loads((d / "stages.json").read_text()) if (d / "stages.json").exists() else {}
         hist = pd.read_csv(d / "history.csv") if (d / "history.csv").exists() else pd.DataFrame()
         metrics = json.loads((d / "metrics.json").read_text()) if (d / "metrics.json").exists() else {}

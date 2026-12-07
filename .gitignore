@@ -1,0 +1,29 @@
+# data and heavy outputs live outside git (Kaggle / local disk); models go to Hugging Face
+/data/
+/outputs/
+*.zip
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.gguf
+wandb/
+
+# keep the small result tables
+!/results/**
+!/submissions/**
+
+# secrets
+kaggle.json
+access_token
+.env
+
+# python / jupyter
+__pycache__/
+*.egg-info/
+.ipynb_checkpoints/
+.DS_Store
+.venv/
+
+# AI-written study notes: never commit
+/docs/study_notes.md

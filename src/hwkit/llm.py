@@ -18,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -74,6 +75,8 @@ def install_vllm(venv: str | Path, version: str = VLLM_VERSION) -> str | None:
     """Installs vLLM into its own virtual environment on top of the preinstalled packages, so the torch build it
     needs does not replace the notebook's. Returns that environment's python, or None when the GPU driver is too
     old for vLLM's CUDA 13 build or the install fails (the notebook then uses the transformers engine)."""
+    if shutil.which("nvidia-smi") is None:
+        raise RuntimeError("no GPU in this session: turn on Settings > Accelerator > GPU T4 x2 and restart")
     smi = subprocess.run(["nvidia-smi"], capture_output=True, text=True).stdout
     m = re.search(r"CUDA Version:\s*([\d.]+)", smi)
     cuda = float(m.group(1)) if m else 0.0
@@ -102,7 +105,34 @@ def install_vllm(venv: str | Path, version: str = VLLM_VERSION) -> str | None:
     check = subprocess.run([str(py), "-c", "import vllm, torch; print(vllm.__version__, torch.__version__, "
                             "torch.cuda.is_available())"], capture_output=True, text=True)
     print(f"vLLM installed in {(time.time() - start) / 60:.1f} min: vllm, torch, cuda = {check.stdout.strip()}")
-    return str(py) if check.returncode == 0 and check.stdout.strip().endswith("True") else None
+    if check.returncode != 0 or not check.stdout.strip().endswith("True"):
+        return None
+    site = subprocess.run([str(py), "-c", "import os, vllm; print(os.path.dirname(vllm.__file__))"],
+                          capture_output=True, text=True).stdout.strip()
+    return str(py) if patch_vllm_tile_size(Path(site) / _ATTENTION_FILE) else None
+
+
+# vLLM's Triton attention kernel loads a 16 x 256 query tile and 32 x 256 key and value tiles (head size 256 for
+# Gemma 3). In float32 that is 80 KB of GPU shared memory, but a T4 has 64 KB per block, so the kernel cannot start.
+# With 16-token key/value tiles it needs 48 KB. The patch changes only float32 (element size 4 bytes).
+_ATTENTION_FILE = "v1/attention/ops/triton_unified_attention.py"
+_TILE_MARK = '    """Select tile size with Gemma3-specific optimization."""\n'
+_TILE_PATCH = ("    if element_size == 4:  # hwkit: float32 tiles must fit the 64 KB shared memory of a T4\n"
+               "        return 16\n")
+
+
+def patch_vllm_tile_size(path: str | Path) -> bool:
+    """Makes vLLM's attention kernel use 16-token tiles in float32 (see above). True when patched."""
+    path = Path(path)
+    text = path.read_text() if path.exists() else ""
+    if _TILE_PATCH in text:
+        return True
+    if text.count(_TILE_MARK) != 1:
+        print(f"could not patch the attention tile size in {path}: using the transformers engine instead")
+        return False
+    path.write_text(text.replace(_TILE_MARK, _TILE_MARK + _TILE_PATCH))
+    print("patched vLLM's attention kernel: 16-token tiles in float32, to fit the T4's 64 KB shared memory")
+    return True
 
 
 def generate(model: str, requests: list[dict], workdir: str | Path, engine: str = "vllm",
@@ -132,8 +162,13 @@ def generate(model: str, requests: list[dict], workdir: str | Path, engine: str 
     with open(log_file, "w") as log:
         proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
     if proc.returncode != 0:
-        tail = log_file.read_text().splitlines()[-40:]
-        raise RuntimeError(f"generation failed (exit {proc.returncode}); last lines of {log_file}:\n" + "\n".join(tail))
+        lines = log_file.read_text().splitlines()
+        # the root cause is often far above the end (vLLM's engine process fails first, then the caller): show the
+        # error lines of the whole log, then its end
+        errors = list(dict.fromkeys(ln.strip() for ln in lines if re.search(r"Error|Exception|error:", ln)
+                                    and not ln.lstrip().startswith(("raise ", "File "))))
+        raise RuntimeError(f"generation failed (exit {proc.returncode}); error lines of {log_file}:\n"
+                           + "\n".join(errors[:25]) + "\n--- last lines:\n" + "\n".join(lines[-15:]))
     done = _read_outputs(out_file)
     stats = json.loads((workdir / "stats.json").read_text())
     print(f"{Path(model).name} {workdir.name}: {len(keys)} requests, {stats['samples']} samples, {stats['output_tokens']:,} output "

@@ -131,6 +131,9 @@ Competition rules:
   Python 3.13) has no `ensurepip`: the venv is made `--without-pip` and filled with `pip --python <venv python>`.
   The transformers fallback is slow (zero-shot stage, 1,494 greedy requests: Gemma 42 min, MamayLM 29 min) and ran
   out of memory on few-shot prompts with n=8 at a fixed batch of 16; it now batches by a token budget.
+  vLLM 0.34 on T4 in float32: its Triton attention kernel needs 80 KB shared memory (T4 has 64 KB) with Gemma's head
+  size 256, so `install_vllm` patches `_get_tile_size` in the installed vLLM to 16-token tiles for float32 (48 KB).
+  No FlashAttention on T4 (compute capability 7.5), no GPU P2P (custom all-reduce off).
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

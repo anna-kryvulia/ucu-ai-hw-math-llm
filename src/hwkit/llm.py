@@ -86,13 +86,16 @@ def install_vllm(venv: str | Path, version: str = VLLM_VERSION) -> str | None:
         return None
     py = Path(venv) / "bin" / "python"
     if not py.exists():
-        made = subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", str(venv)],
+        # Kaggle's Python has no ensurepip, so the environment is made without pip, and the notebook's own pip
+        # installs into it (pip --python <interpreter>)
+        made = subprocess.run([sys.executable, "-m", "venv", "--without-pip", "--system-site-packages", str(venv)],
                               capture_output=True, text=True)
         if made.returncode != 0:
             print("could not create a virtual environment for vLLM:\n" + made.stderr[-1000:])
             return None
     start = time.time()
-    pip = subprocess.run([str(py), "-m", "pip", "install", "-q", f"vllm=={version}"], capture_output=True, text=True)
+    pip = subprocess.run([sys.executable, "-m", "pip", "--python", str(py), "install", "-q", f"vllm=={version}"],
+                         capture_output=True, text=True)
     if pip.returncode != 0:
         print("vLLM install failed:\n" + pip.stderr[-2000:])
         return None
@@ -123,6 +126,8 @@ def generate(model: str, requests: list[dict], workdir: str | Path, engine: str 
            "--output", str(out_file), "--engine", engine, "--max-model-len", str(max_model_len), "--seed", str(seed)]
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src"), "VLLM_LOGGING_LEVEL": "WARNING",
            "TOKENIZERS_PARALLELISM": "false"}
+    if engine == "hf":                                 # less fragmented GPU memory for batches of varying size
+        env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"
     start = time.time()
     with open(log_file, "w") as log:
         proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)

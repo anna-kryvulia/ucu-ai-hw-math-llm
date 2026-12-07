@@ -127,7 +127,10 @@ Competition rules:
   fine-tuning data. Standard error about 0.015 at accuracy 0.90.
 - Engine: vLLM refuses float16 for Gemma 3 and T4 has no bfloat16, so vLLM runs in float32 with tensor parallel
   over Kaggle "GPU T4 x2", installed in its own venv (needs a driver for CUDA 13; else the transformers fallback).
-  HF token as Kaggle secret `HF_TOKEN` (google/gemma-3-4b-it is gated; MamayLM is not).
+  HF token as Kaggle secret `HF_TOKEN` (google/gemma-3-4b-it is gated; MamayLM is not). Kaggle (driver CUDA 13.0,
+  Python 3.13) has no `ensurepip`: the venv is made `--without-pip` and filled with `pip --python <venv python>`.
+  The transformers fallback is slow (zero-shot stage, 1,494 greedy requests: Gemma 42 min, MamayLM 29 min) and ran
+  out of memory on few-shot prompts with n=8 at a fixed batch of 16; it now batches by a token budget.
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

@@ -38,7 +38,26 @@ def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int) -> tup
     return texts, tokens, gpus
 
 
-def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, batch_size: int = 16):
+def hf_batches(reqs: list[dict], lengths: list[int], budget: int):
+    """Batches for the transformers engine: requests with the same sampling setting, sorted by prompt length, cut
+    so that (sequences in the batch) x (longest prompt + new tokens) stays within `budget` tokens. Few-shot prompts
+    with n=8 samples are long and many, so they get small batches; short zero-shot prompts get big ones."""
+    groups: dict[tuple, list[int]] = {}
+    for i, r in enumerate(reqs):
+        groups.setdefault((r["n"], r["temperature"], r["top_p"], r["max_tokens"]), []).append(i)
+    for setting, ids in groups.items():
+        n, max_tokens = setting[0], setting[3]
+        batch: list[int] = []
+        for i in sorted(ids, key=lambda i: lengths[i]):
+            if batch and (len(batch) + 1) * n * (lengths[i] + max_tokens) > budget:
+                yield setting, batch
+                batch = []
+            batch.append(i)
+        if batch:
+            yield setting, batch
+
+
+def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, budget: int = 16384):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
@@ -48,27 +67,43 @@ def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, batch_si
     lm = AutoModelForCausalLM.from_pretrained(model, dtype=torch.float32, device_map="auto")
     lm.eval()
     prompts = [tok.apply_chat_template(r["messages"], tokenize=False, add_generation_prompt=True) for r in reqs]
-    order = sorted(range(len(reqs)), key=lambda i: len(prompts[i]))     # similar lengths in one batch: less padding
+    lengths = [len(ids) for ids in tok(prompts, add_special_tokens=False)["input_ids"]]
     texts: list[list[str]] = [[] for _ in reqs]
     tokens = 0
-    for start in range(0, len(order), batch_size):
-        idx = order[start:start + batch_size]
-        groups: dict[tuple, list[int]] = {}
-        for i in idx:                                  # one generate() call per sampling setting
-            r = reqs[i]
-            groups.setdefault((r["n"], r["temperature"], r["top_p"], r["max_tokens"]), []).append(i)
-        for (n, temp, top_p, max_tokens), ids in groups.items():
-            enc = tok([prompts[i] for i in ids], return_tensors="pt", padding=True, add_special_tokens=False)
-            enc = enc.to(lm.device)
+
+    def run(setting: tuple, ids: list[int]) -> None:
+        """Generates one batch; when it does not fit in GPU memory, its two halves separately."""
+        nonlocal tokens
+        n, temp, top_p, max_tokens = setting
+        enc = tok([prompts[i] for i in ids], return_tensors="pt", padding=True, add_special_tokens=False)
+        enc = enc.to(lm.device)
+        try:
             with torch.no_grad():
                 gen = lm.generate(**enc, max_new_tokens=max_tokens, do_sample=temp > 0,
                                   temperature=temp if temp > 0 else None, top_p=top_p if temp > 0 else None,
                                   top_k=None, num_return_sequences=n, pad_token_id=tok.pad_token_id)
-            new = gen[:, enc["input_ids"].shape[1]:]
-            decoded = tok.batch_decode(new, skip_special_tokens=True)
-            tokens += int((new != tok.pad_token_id).sum())
-            for j, i in enumerate(ids):
-                texts[i] = decoded[j * n:(j + 1) * n]
+        except torch.OutOfMemoryError:
+            if len(ids) == 1:
+                raise
+            gen = None
+        if gen is None:                                # split outside the except block, so the memory is freed
+            del enc
+            torch.cuda.empty_cache()
+            print(f"out of memory on a batch of {len(ids)} x {n}: splitting it", flush=True)
+            run(setting, ids[:len(ids) // 2])
+            run(setting, ids[len(ids) // 2:])
+            return
+        new = gen[:, enc["input_ids"].shape[1]:]
+        decoded = tok.batch_decode(new, skip_special_tokens=True)
+        tokens += int((new != tok.pad_token_id).sum())
+        for j, i in enumerate(ids):
+            texts[i] = decoded[j * n:(j + 1) * n]
+
+    done, start = 0, time.time()
+    for setting, ids in hf_batches(reqs, lengths, budget):
+        run(setting, ids)
+        done += len(ids)
+        print(f"{done}/{len(reqs)} requests, {(time.time() - start) / 60:.1f} min", flush=True)   # to worker.log
     return texts, tokens, max(torch.cuda.device_count(), 1)
 
 

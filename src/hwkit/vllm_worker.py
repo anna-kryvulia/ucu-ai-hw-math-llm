@@ -27,9 +27,13 @@ def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int) -> tup
     from vllm import LLM, SamplingParams
 
     gpus = max(torch.cuda.device_count(), 1)
+    # Memory on two 15 GB T4s in float32: 8.6 GB of weights per GPU, then activations and CUDA graphs (recorded GPU
+    # programs for decoding batches of each size); the KV cache gets what is left. gpu_memory_utilization is left
+    # at vLLM's default (1.0 with its extensible KV cache, sized after the graphs are recorded); at most 128
+    # sequences at a time and 4096 tokens per step keep activations and graphs small.
     llm = LLM(model=model, dtype="float32", tensor_parallel_size=gpus, max_model_len=max_model_len,
-              gpu_memory_utilization=0.90, enable_prefix_caching=True, limit_mm_per_prompt={"image": 0},
-              seed=seed)
+              max_num_seqs=128, max_num_batched_tokens=4096, compilation_config={"max_cudagraph_capture_size": 128},
+              enable_prefix_caching=True, limit_mm_per_prompt={"image": 0}, seed=seed)
     params = [SamplingParams(n=r["n"], temperature=r["temperature"], top_p=r["top_p"], max_tokens=r["max_tokens"],
                              seed=seed + i if r["temperature"] > 0 else None) for i, r in enumerate(reqs)]
     outs = llm.chat([r["messages"] for r in reqs], sampling_params=params, use_tqdm=False)

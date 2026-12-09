@@ -154,7 +154,7 @@ def generate(model: str, requests: list[dict], workdir: str | Path, engine: str 
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     cmd = [python or sys.executable, "-m", "hwkit.vllm_worker", "--model", model, "--input", str(in_file),
            "--output", str(out_file), "--engine", engine, "--max-model-len", str(max_model_len), "--seed", str(seed)]
-    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src"), "VLLM_LOGGING_LEVEL": "WARNING",
+    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src"), "VLLM_LOGGING_LEVEL": "INFO",
            "TOKENIZERS_PARALLELISM": "false"}
     if engine == "hf":                                 # less fragmented GPU memory for batches of varying size
         env["PYTORCH_CUDA_ALLOC_CONF"] = "expandable_segments:True"

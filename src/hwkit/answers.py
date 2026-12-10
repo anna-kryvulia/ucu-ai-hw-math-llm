@@ -50,7 +50,12 @@ def parse_number(text: str | None) -> Fraction | None:
         num, den = s.split("/")
         if Fraction(den) == 0:
             return None
-        return Fraction(num) / Fraction(den)
+        value = Fraction(num) / Fraction(den)
+        # Fraction(0.5888) in a program prints the float's exact binary value, 662929865148937/1125899906842624
+        # (a float artefact, like a long decimal); train answers have denominators up to 500000
+        if value.denominator > 10**8:
+            value = value.limit_denominator(10**6)
+        return value
     value = Fraction(s)
     if "." in s and len(s.split(".")[1]) > MAX_DECIMALS:
         value = value.limit_denominator(10**6)

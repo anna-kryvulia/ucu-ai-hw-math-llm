@@ -7,4 +7,4 @@ matplotlib
 scikit-learn
 tqdm
 kaggle
-peft                # LoRA fine-tuning (Hugging Face, US)
+peft>=0.22           # LoRA fine-tuning (Hugging Face, US); older versions fail on Kaggle's torchao

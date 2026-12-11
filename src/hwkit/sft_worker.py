@@ -27,8 +27,13 @@ import math
 import os
 import random
 import shutil
+import sys
 import time
 from pathlib import Path
+
+# Kaggle has torchao 0.10, which older PEFT versions reject with an error even though it is not used here (it is
+# for quantized models): hide it from this process
+sys.modules["torchao"] = None
 
 LOG_EVERY = 5               # optimizer steps between log lines
 DEVICE_MAP = os.environ.get("HWKIT_DEVICE_MAP", "auto")     # "cpu" for a test on a Mac (auto picks mps and crashes)

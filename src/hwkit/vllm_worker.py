@@ -3,9 +3,9 @@
     python -m hwkit.vllm_worker --model <hf id or path> --input requests.jsonl --output outputs.jsonl --engine vllm
 
 Engines:
-    vllm    vLLM in float32, tensor-parallel over all visible GPUs (Kaggle "GPU T4 x2"). A T4 has no bfloat16 and
-            vLLM refuses float16 for Gemma 3 (activations overflow), so float32 it is: 17 GB of weights, split
-            over the two T4s.
+    vllm    vLLM, tensor-parallel over all visible GPUs (Kaggle "GPU T4 x2"). A T4 has no bfloat16 and vLLM
+            refuses float16 for Gemma 3 (activations overflow), so Gemma runs in float32: 17 GB of weights, split
+            over the two T4s. The teacher Qwen3 runs in float16 (--dtype float16).
     hf      Hugging Face transformers in float32 with device_map="auto"; slower fallback when vLLM is missing.
     dummy   no model: answers "Відповідь: 0" or a program printing 0; tests the pipeline on a laptop.
 """
@@ -22,7 +22,8 @@ def load_requests(path: Path) -> list[dict]:
         return [json.loads(line) for line in f]
 
 
-def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int) -> tuple[list[list[str]], int, int]:
+def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int, dtype: str = "float32",
+             chat_kwargs: dict | None = None) -> tuple[list[list[str]], int, int]:
     import torch
     from vllm import LLM, SamplingParams
 
@@ -31,12 +32,13 @@ def run_vllm(model: str, reqs: list[dict], max_model_len: int, seed: int) -> tup
     # (recorded GPU programs for decoding), and the sampler's peak: logits over the 262k-token vocabulary for every
     # running sequence, 2.5 GB at 128 sequences. The KV cache gets what is left (vLLM's default, utilization 1.0),
     # so at most 64 sequences at a time and 2048 tokens per step leave about 2 GB for it.
-    llm = LLM(model=model, dtype="float32", tensor_parallel_size=gpus, max_model_len=max_model_len,
+    llm = LLM(model=model, dtype=dtype, tensor_parallel_size=gpus, max_model_len=max_model_len,
               max_num_seqs=64, max_num_batched_tokens=2048,
               enable_prefix_caching=True, limit_mm_per_prompt={"image": 0}, seed=seed)
     params = [SamplingParams(n=r["n"], temperature=r["temperature"], top_p=r["top_p"], max_tokens=r["max_tokens"],
                              seed=seed + i if r["temperature"] > 0 else None) for i, r in enumerate(reqs)]
-    outs = llm.chat([r["messages"] for r in reqs], sampling_params=params, use_tqdm=False)
+    outs = llm.chat([r["messages"] for r in reqs], sampling_params=params, use_tqdm=False,
+                    chat_template_kwargs=chat_kwargs or None)
     texts = [[c.text for c in o.outputs] for o in outs]
     tokens = sum(len(c.token_ids) for o in outs for c in o.outputs)
     return texts, tokens, gpus
@@ -61,16 +63,18 @@ def hf_batches(reqs: list[dict], lengths: list[int], budget: int):
             yield setting, batch
 
 
-def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, budget: int = 16384):
+def run_hf(model: str, reqs: list[dict], max_model_len: int, seed: int, dtype: str = "float32",
+           chat_kwargs: dict | None = None, budget: int = 16384):
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     torch.manual_seed(seed)
     tok = AutoTokenizer.from_pretrained(model)
     tok.padding_side = "left"
-    lm = AutoModelForCausalLM.from_pretrained(model, dtype=torch.float32, device_map="auto")
+    lm = AutoModelForCausalLM.from_pretrained(model, dtype=getattr(torch, dtype), device_map="auto")
     lm.eval()
-    prompts = [tok.apply_chat_template(r["messages"], tokenize=False, add_generation_prompt=True) for r in reqs]
+    prompts = [tok.apply_chat_template(r["messages"], tokenize=False, add_generation_prompt=True,
+                                       **(chat_kwargs or {})) for r in reqs]
     lengths = [len(ids) for ids in tok(prompts, add_special_tokens=False)["input_ids"]]
     texts: list[list[str]] = [[] for _ in reqs]
     tokens = 0
@@ -126,14 +130,18 @@ def main() -> None:
     ap.add_argument("--engine", default="vllm", choices=["vllm", "hf", "dummy"])
     ap.add_argument("--max-model-len", type=int, default=4096)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--dtype", default="float32", choices=["float32", "float16", "bfloat16"])
+    ap.add_argument("--chat-template-kwargs", default="{}", type=json.loads)
     args = ap.parse_args()
 
     reqs = load_requests(args.input)
     start = time.time()
     if args.engine == "vllm":
-        texts, tokens, gpus = run_vllm(args.model, reqs, args.max_model_len, args.seed)
+        texts, tokens, gpus = run_vllm(args.model, reqs, args.max_model_len, args.seed, args.dtype,
+                                       args.chat_template_kwargs)
     elif args.engine == "hf":
-        texts, tokens, gpus = run_hf(args.model, reqs, args.max_model_len, args.seed)
+        texts, tokens, gpus = run_hf(args.model, reqs, args.max_model_len, args.seed, args.dtype,
+                                     args.chat_template_kwargs)
     else:
         texts, tokens, gpus = run_dummy(reqs)
     with open(args.output, "w") as f:

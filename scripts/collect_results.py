@@ -2,7 +2,8 @@
 
 Training happens on Colab/Kaggle and writes to Drive / Kaggle output. Point this script at that
 outputs folder (Google Drive for desktop mounts it locally, or download the Kaggle output) and
-commit what it copies. Checkpoints and prediction CSVs are NOT copied (too big for git).
+commit what it copies. Checkpoints and test predictions are NOT copied (too big for git); validation
+predictions are (val_predictions.csv).
 
     PYTHONPATH=src python3 scripts/collect_results.py --src "~/Google Drive/My Drive/ucu-hw4/outputs"
     PYTHONPATH=src python3 scripts/collect_results.py --src ~/Downloads/kaggle-output/outputs
@@ -31,6 +32,8 @@ for run_dir in sorted((src / "runs").iterdir()):
     for name in SMALL_FILES:
         if (run_dir / name).exists():
             shutil.copy2(run_dir / name, out / name)
+    if (run_dir / "predictions" / "val.csv").exists():   # validation predictions are small (382 rows): kept to
+        shutil.copy2(run_dir / "predictions" / "val.csv", out / "val_predictions.csv")   # compare runs per skill
     print("collected", run_dir.name)
 
 if (src / REGISTRY).exists():                     # merge registries (newest row per run/eval wins)

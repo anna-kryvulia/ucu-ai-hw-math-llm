@@ -1,0 +1,17 @@
+run_id,eval,family,model,description,updated,accuracy,se,n,no_answer
+gemma_direct,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.680628272251309,0.023854567392987,382.0,0.0
+gemma_cot,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.8455497382198953,0.0184898003874275,382.0,0.0
+gemma_tool,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.7801047120418848,0.0211910624183562,382.0,0.1178010471204188
+gemma_fewshot_cot,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.9267015706806284,0.0133347722413823,382.0,0.0
+gemma_fewshot_tool,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.9240837696335078,0.013551622875075,382.0,0.0052356020942408
+gemma_sc_fewshot_cot,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.93717277486911,0.0124151533943121,382.0,0.0
+gemma_sc_fewshot_tool,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.9267015706806284,0.0133347722413823,382.0,0.0026178010471204
+gemma_sc_mix,val,,google/gemma-3-4b-it,"prompting strategies, both models, validation fold 0",2026-12-10 18:18:30,0.9554973821989527,0.0105505681852284,382.0,0.0
+mamay_direct,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.7146596858638743,0.0231046571349052,382.0,0.0
+mamay_cot,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.8612565445026178,0.0176864568720232,382.0,0.0
+mamay_tool,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.7382198952879581,0.0224920743160619,382.0,0.1073298429319371
+mamay_fewshot_cot,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.9031413612565444,0.0151326631614067,382.0,0.0
+mamay_fewshot_tool,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.8926701570680629,0.015837042182802,382.0,0.0680628272251308
+mamay_sc_fewshot_cot,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.9397905759162304,0.0121707151458077,382.0,0.0
+mamay_sc_fewshot_tool,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.9109947643979056,0.0145691440093869,382.0,0.0261780104712041
+mamay_sc_mix,val,,INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0,"prompting strategies, both models, validation fold 0",2026-12-10 18:19:52,0.9581151832460733,0.0102495663143364,382.0,0.0

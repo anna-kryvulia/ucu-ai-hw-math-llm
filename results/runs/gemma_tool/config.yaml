@@ -1,0 +1,19 @@
+description: prompting strategies, both models, validation fold 0
+engine: vllm
+models:
+  gemma: google/gemma-3-4b-it
+  mamay: INSAIT-Institute/MamayLM-Gemma-3-4B-IT-v1.0
+max_model_len: 4096
+max_tokens: 768
+fewshot:
+  pool_per_skill: 6
+  k: 3
+sc:
+  n: 8
+  temperature: 0.7
+  top_p: 0.95
+test_sc_n: 8
+seed: 42
+name: prompting
+model: google/gemma-3-4b-it
+strategy: tool

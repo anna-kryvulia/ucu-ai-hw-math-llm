@@ -136,6 +136,12 @@ Competition rules:
   No FlashAttention on T4 (compute capability 7.5), no GPU P2P (custom all-reduce off). Memory per T4: weights
   8.6 GB, activations 1 GB, CUDA graphs 0.2 GB, sampler peak 2.5 GB at 128 sequences (262k vocabulary in float32),
   so the KV cache was only 0.55 GB; now `max_num_seqs=64`, `max_num_batched_tokens=2048`, default utilization.
+- Prompting results (02, Kaggle notebook `annakryvulia/notebook5e355f5048`): best on val MamayLM `sc_mix` 0.958
+  (few-shot, 8 CoT + 8 tool samples); its test run took 337 min. Zero-shot outputs came from the transformers
+  engine (first run, `notebookaf6aa9421a`), later stages from vLLM.
+- Fine-tuning (03): Qwen3-8B teacher (float16, thinking off) on folds 1-3, verified, shortest correct per problem
+  and format; LoRA r16 SFT of MamayLM in float32 (own loop in `hwkit/sft_worker.py`, PEFT); merged float16 for
+  vLLM; test with at most 4 samples per format (`test_sc_n`).
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

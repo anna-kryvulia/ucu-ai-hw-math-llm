@@ -136,9 +136,12 @@ def patch_vllm_tile_size(path: str | Path) -> bool:
 
 
 def generate(model: str, requests: list[dict], workdir: str | Path, engine: str = "vllm",
-             max_model_len: int = 4096, seed: int = 42, python: str | None = None) -> dict[str, list[str]]:
+             max_model_len: int = 4096, seed: int = 42, python: str | None = None, dtype: str = "float32",
+             chat_template_kwargs: dict | None = None) -> dict[str, list[str]]:
     """Runs the requests through `model` in a worker process and returns {key: [generated texts]}.
     `python`: the interpreter of the vLLM environment (install_vllm), default this one.
+    `dtype`: float32 for Gemma 3 (it overflows in float16); float16 is fine for Qwen3.
+    `chat_template_kwargs`: e.g. {"enable_thinking": False} for Qwen3 without its thinking mode.
     Results are kept in workdir/outputs.jsonl: when it already holds every key, nothing runs again."""
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
@@ -153,7 +156,8 @@ def generate(model: str, requests: list[dict], workdir: str | Path, engine: str 
         for r in requests:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
     cmd = [python or sys.executable, "-m", "hwkit.vllm_worker", "--model", model, "--input", str(in_file),
-           "--output", str(out_file), "--engine", engine, "--max-model-len", str(max_model_len), "--seed", str(seed)]
+           "--output", str(out_file), "--engine", engine, "--max-model-len", str(max_model_len), "--seed", str(seed),
+           "--dtype", dtype, "--chat-template-kwargs", json.dumps(chat_template_kwargs or {})]
     env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src"), "VLLM_LOGGING_LEVEL": "INFO",
            "TOKENIZERS_PARALLELISM": "false"}
     if engine == "hf":                                 # less fragmented GPU memory for batches of varying size
@@ -162,18 +166,22 @@ def generate(model: str, requests: list[dict], workdir: str | Path, engine: str 
     with open(log_file, "w") as log:
         proc = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, env=env)
     if proc.returncode != 0:
-        lines = log_file.read_text().splitlines()
-        # the root cause is often far above the end (vLLM's engine process fails first, then the caller): show the
-        # error lines of the whole log, then its end
-        errors = list(dict.fromkeys(ln.strip() for ln in lines if re.search(r"Error|Exception|error:", ln)
-                                    and not ln.lstrip().startswith(("raise ", "File "))))
-        raise RuntimeError(f"generation failed (exit {proc.returncode}); error lines of {log_file}:\n"
-                           + "\n".join(errors[:25]) + "\n--- last lines:\n" + "\n".join(lines[-15:]))
+        raise worker_error("generation", proc.returncode, log_file)
     done = _read_outputs(out_file)
     stats = json.loads((workdir / "stats.json").read_text())
     print(f"{Path(model).name} {workdir.name}: {len(keys)} requests, {stats['samples']} samples, {stats['output_tokens']:,} output "
           f"tokens, {stats['engine']} on {stats['gpus']} GPU(s), {(time.time() - start) / 60:.1f} min")
     return {k: done[k] for k in keys}
+
+
+def worker_error(what: str, code: int, log_file: Path) -> RuntimeError:
+    """The error lines of a worker's whole log, then its end: the root cause is often far above the end (vLLM's
+    engine process fails first, then the caller)."""
+    lines = log_file.read_text().splitlines()
+    errors = list(dict.fromkeys(ln.strip() for ln in lines if re.search(r"Error|Exception|error:", ln)
+                                and not ln.lstrip().startswith(("raise ", "File "))))
+    return RuntimeError(f"{what} failed (exit {code}); error lines of {log_file}:\n" + "\n".join(errors[:25])
+                        + "\n--- last lines:\n" + "\n".join(lines[-15:]))
 
 
 def _read_outputs(path: Path) -> dict[str, list[str]]:

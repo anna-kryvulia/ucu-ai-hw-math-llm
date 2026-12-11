@@ -17,6 +17,8 @@ src/hwkit/      helpers shared by all notebooks
   answers.py      canonical answer format (1220, 17.7, 9/10); reads the answer out of a model output
   llm.py          prompts per strategy, generation in a worker process, running the model's programs, voting
   vllm_worker.py  the generation process: vLLM (float32 on 2 x T4), transformers fallback, dummy for tests
+  sft.py          LoRA fine-tuning in a worker process; rebuilds the merged model from the adapter
+  sft_worker.py   the training process: LoRA on the frozen float32 model over 2 x T4, merge for vLLM
   split.py        load_split(): fixed validation split (fold 0); scores(): accuracy, per skill
   submission.py   writes and checks the Kaggle submission CSV
 scripts/        status, collect_results, clean_notebook
@@ -46,6 +48,18 @@ To test a notebook's pipeline on the Mac without a GPU:
 
 ```bash
 HWKIT_ENGINE=dummy python3 -m jupyter nbconvert --to notebook --execute notebooks/02_prompting.ipynb --output-dir /tmp
+```
+
+## Fine-tuning
+
+`03_finetune.ipynb`: the teacher (Qwen3-8B, float16, thinking off) solves folds 1-3; solutions whose answer equals
+the known one are kept (`runs/sft_mamay/train.jsonl`); `sft.train_lora()` trains the LoRA adapter in
+`hwkit.sft_worker` (log in `runs/sft_mamay/train.log`) and saves the adapter in `runs/sft_mamay/adapter/` (with
+the model card `README.md`) and the merged model in the cache folder for vLLM. Test the training code on the Mac
+with a tiny random model:
+
+```bash
+HWKIT_DEVICE_MAP=cpu PYTHONPATH=src python3 -m hwkit.sft_worker --model yujiepan/gemma-3-tiny-random --data <train.jsonl> --out /tmp/sft --merged /tmp/sft_merged --config '<json of the sft: section>'
 ```
 
 ## Runs

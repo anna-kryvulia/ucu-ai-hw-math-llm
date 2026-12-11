@@ -7,3 +7,4 @@ matplotlib
 scikit-learn
 tqdm
 kaggle
+peft                # LoRA fine-tuning (Hugging Face, US)

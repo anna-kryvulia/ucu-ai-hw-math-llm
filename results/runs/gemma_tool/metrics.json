@@ -1,0 +1,39 @@
+{
+  "val": {
+    "accuracy": 0.7801047120418848,
+    "se": 0.021191062418356287,
+    "n": 382.0,
+    "no_answer": 0.11780104712041885,
+    "per_skill": {
+      "AVG": 1.0,
+      "D-ADD": 0.9231,
+      "D-MUL10": 0.7333,
+      "D-SUB": 0.8667,
+      "EQ-ADD-SUB": 0.7333,
+      "EQ-MUL": 0.7143,
+      "F-MIXED": 0.4444,
+      "F-REDUCE": 0.7857,
+      "G-AREA": 1.0,
+      "G-PERIM": 1.0,
+      "G-VOL": 1.0,
+      "MOTION": 0.9286,
+      "N-ADD-MULTI": 1.0,
+      "N-DIV-MULTI": 1.0,
+      "N-DIVREM": 0.0667,
+      "N-DIVTEST": 1.0,
+      "N-GCD": 0.2308,
+      "N-LCM": 0.7,
+      "N-MUL-MULTI": 1.0,
+      "N-ORDER": 1.0,
+      "N-POWER": 1.0,
+      "N-ROUND": 0.0,
+      "N-SUB-MULTI": 1.0,
+      "P-PCT": 0.8,
+      "U-LEN": 0.9286,
+      "U-MASS": 0.3571,
+      "U-TIME": 0.6923,
+      "WORD-1": 0.9333,
+      "WORD-2": 1.0
+    }
+  }
+}

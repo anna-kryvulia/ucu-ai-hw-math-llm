@@ -36,7 +36,8 @@ from .config import save_config
 from .env import Paths
 
 REGISTRY = "experiments.csv"
-SMALL_FILES = ("config.yaml", "stages.json", "history.csv", "metrics.json", "notes.md", "search.csv")
+SMALL_FILES = ("config.yaml", "stages.json", "history.csv", "metrics.json", "notes.md", "search.csv",
+               "history.jsonl", "train_stats.json")      # the last two: LoRA training (hwkit.sft_worker)
 
 
 def _now() -> str:

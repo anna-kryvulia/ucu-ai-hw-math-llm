@@ -142,6 +142,9 @@ Competition rules:
 - Fine-tuning (03): Qwen3-8B teacher (float16, thinking off) on folds 1-3, verified, shortest correct per problem
   and format; LoRA r16 SFT of MamayLM in float32 (own loop in `hwkit/sft_worker.py`, PEFT); merged float16 for
   vLLM; test with at most 4 samples per format (`test_sc_n`).
+  Result (Kaggle `annakryvulia/notebookfe2467f1ea`, 2.9 h): teacher greedy val cot 0.984, tool 0.728; 2,029
+  verified examples, 127 steps, 49 min; fine-tuned val cot 0.966 (before 0.861), sc_mix_n4 0.990, sc_mix_n8
+  0.992; test sc_mix_n4 (87 min) in `sft_mamay_sc_mix_n4.csv`. Prompting `prompt_mamay_sc_mix.csv`: public 0.958.
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

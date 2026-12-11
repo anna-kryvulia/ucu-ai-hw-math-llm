@@ -1,0 +1,10 @@
+{
+  "examples": 2029,
+  "skipped_long": 0,
+  "solution_tokens": 109240,
+  "trainable_params": 29802496,
+  "steps": 127,
+  "planned_steps": 127,
+  "stopped_early": false,
+  "minutes": 49.1
+}

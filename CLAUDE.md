@@ -151,6 +151,10 @@ Competition rules:
   templates in train (rule chosen so it does not depend on val errors); exact answers via Fraction, the label code
   reproduces 100% of train answers of those skills; statements of train/test skipped. Qwen3-8B solves them, verified;
   LoRA retrained on 03 data plus them (one change); val compared with 03 per problem. `run_test: false` by default.
+  Result (Kaggle `annakryvulia/notebookf37523fb9c`, 2.8 h): 2,018 synthetic examples (4,047 total, 253 steps,
+  1.9 h); val cot 0.979 (03: 0.966), tool 0.885 (0.856), sc_mix_n4 0.987 (0.990), sc_mix_n8 0.987 (0.992).
+  Generated skills (209 val rows): tool fixed 13 / broken 2 (sign test p 0.007), cot 8 / 4. N-ROUND cot 1.00 to
+  0.87 (teacher cot 0.80, tool 0.01 on its synthetic problems, 81 examples). Final model stays 03; 04 not on test.
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

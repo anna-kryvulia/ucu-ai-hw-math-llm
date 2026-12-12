@@ -58,6 +58,28 @@ in [`results/experiments.csv`](results/experiments.csv).
 The teacher Qwen3-8B (thinking off, greedy, same zero-shot prompts) scored 0.984 with cot and 0.728 with tool;
 it is used only to write training solutions, never to answer test problems.
 
+### Bonus: own synthetic problems (notebook 04)
+
+1,200 generated problems (80 for each of the 15 skills with at most 3 statement templates in train), exact answers
+by our own code (checked to reproduce 100% of the train answers of these skills), solved by the teacher and
+verified like the train data: 2,018 more training solutions. The LoRA was retrained on the 03 data plus these, with
+nothing else changed (one change), and compared with 03 on the same validation problems:
+
+| strategy | 03 (train.csv only) | 04 (plus synthetic) | difference |
+|---|---|---|---|
+| cot | 0.966 | 0.979 | +0.013 |
+| tool | 0.856 | 0.885 | +0.029 |
+| self-consistency, cot (4 / 8 samples) | 0.974 / 0.971 | 0.979 / 0.982 | +0.005 / +0.010 |
+| self-consistency, tool (4 / 8 samples) | 0.872 / 0.877 | 0.893 / 0.898 | +0.021 / +0.021 |
+| self-consistency, mix (4 + 4 / 8 + 8 samples) | 0.990 / 0.992 | 0.987 / 0.987 | -0.003 / -0.005 |
+
+Per problem on the 209 validation problems of the generated skills: greedy tool answers fixed 13, broken 2 (sign
+test p = 0.007); greedy cot fixed 8, broken 4. Single answers improved, the vote did not (1 to 2 problems, within
+noise), so the final model stays the 03 one and the 04 model was not run on test. N-ROUND got worse with cot
+(1.00 to 0.87): the teacher solved its synthetic problems least often (cot 0.80, tool 0.01), so it got only 81
+examples. Figures: [`images/synth_loss.png`](images/synth_loss.png),
+[`images/synth_per_skill.png`](images/synth_per_skill.png).
+
 ## Notebooks
 
 Run them in this order. Each notebook ends with its generation time and the list of warnings (empty).
@@ -67,7 +89,7 @@ Run them in this order. Each notebook ends with its generation time and the list
 | [`01_eda.ipynb`](notebooks/01_eda.ipynb) | Mac (CPU) | 1 min | competition data | `results/split.csv` (4 folds stratified by skill, fold 0 = validation), `images/eda_skills.png` |
 | [`02_prompting.ipynb`](notebooks/02_prompting.ipynb) | Kaggle, GPU T4 x2 | 8.3 h of generation, 5.6 h of it the test run | data, split | validation accuracy of 8 strategies x 2 models, per-skill tables and error analysis, `prompt_mamay_sc_mix.csv` |
 | [`03_finetune.ipynb`](notebooks/03_finetune.ipynb) | Kaggle, GPU T4 x2 | 2.9 h (teacher 23 min, training 49 min, validation 23 min, test 87 min) | data, split | teacher solutions, LoRA adapter with model card, validation of the fine-tuned model, `sft_mamay_sc_mix_n4.csv` |
-| [`04_synthetic.ipynb`](notebooks/04_synthetic.ipynb) (bonus) | Kaggle, GPU T4 x2 | about 3 h | data, split, `results/runs/sft_mamay/train_solutions.csv` | 1,200 own synthetic problems (15 skills), verified teacher solutions, LoRA trained on 03 data plus them, validation compared with 03 per problem |
+| [`04_synthetic.ipynb`](notebooks/04_synthetic.ipynb) (bonus) | Kaggle, GPU T4 x2 | 2.8 h (teacher 22 min, training 1.9 h, validation 24 min) | data, split, `results/runs/sft_mamay/train_solutions.csv` | 1,200 own synthetic problems (15 skills), verified teacher solutions, LoRA trained on 03 data plus them, validation compared with 03 per problem |
 
 The zero-shot stage of `02` was generated in an earlier run with the transformers engine (Gemma 42 min, MamayLM
 29 min) and restored from its output; all other stages use vLLM.
@@ -82,7 +104,7 @@ The zero-shot stage of `02` was generated in an earlier run with the transformer
 5. *Save Version, Save & Run All*. Then download and collect the outputs on the Mac:
 
 ```bash
-kaggle kernels output <user>/<kernel> -p ~/Downloads/kaggle-run --file-pattern "^outputs/(experiments\.csv|submissions/|figures/|runs/[^/]+/(config\.yaml|stages\.json|metrics\.json|predictions/|history\.jsonl|train_stats\.json|adapter/))"
+kaggle kernels output <user>/<kernel> -p ~/Downloads/kaggle-run --file-pattern "^outputs/(experiments\.csv|submissions/|figures/|runs/[^/]+/(config\.yaml|stages\.json|metrics\.json|predictions/|history\.jsonl|train_stats\.json|synthetic_[a-z]+\.csv|adapter/))"
 ```
 
 ```bash

@@ -145,6 +145,12 @@ Competition rules:
   Result (Kaggle `annakryvulia/notebookfe2467f1ea`, 2.9 h): teacher greedy val cot 0.984, tool 0.728; 2,029
   verified examples, 127 steps, 49 min; fine-tuned val cot 0.966 (before 0.861), sc_mix_n4 0.990, sc_mix_n8
   0.992; test sc_mix_n4 (87 min) in `sft_mamay_sc_mix_n4.csv`. Prompting `prompt_mamay_sc_mix.csv`: public 0.958.
+  `sft_mamay_sc_mix_n4.csv` public 0.983. Adapter with model card published (public):
+  https://huggingface.co/kryvulia/MamayLM-4B-uk-math-lora
+- Bonus (04, `synth.yaml`): own synthetic problems (`hwkit/synth.py`), 80 per skill for the 15 skills with at most 3
+  templates in train (rule chosen so it does not depend on val errors); exact answers via Fraction, the label code
+  reproduces 100% of train answers of those skills; statements of train/test skipped. Qwen3-8B solves them, verified;
+  LoRA retrained on 03 data plus them (one change); val compared with 03 per problem. `run_test: false` by default.
 - Leaderboard: public 30% (1,068 rows) / private 70% (2,493 rows); 5 submissions per day; select up to 2 finals.
 - Deadlines (23:59 Kyiv, UTC+2): Kaggle final submission 2026-12-12; report and code (LMS) 2026-12-13; defense
   scheduled separately.

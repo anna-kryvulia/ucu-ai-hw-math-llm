@@ -37,7 +37,8 @@ from .env import Paths
 
 REGISTRY = "experiments.csv"
 SMALL_FILES = ("config.yaml", "stages.json", "history.csv", "metrics.json", "notes.md", "search.csv",
-               "history.jsonl", "train_stats.json")      # the last two: LoRA training (hwkit.sft_worker)
+               "history.jsonl", "train_stats.json",     # LoRA training (hwkit.sft_worker)
+               "train_solutions.csv", "synthetic_problems.csv", "synthetic_solutions.csv")   # training data
 
 
 def _now() -> str:

@@ -31,8 +31,8 @@ Submissions (validation = fold 0 of `results/split.csv`, 382 problems; public = 
 
 | file | model and strategy | validation | public | private |
 |---|---|---|---|---|
-| [`sft_mamay_sc_mix_n4.csv`](submissions/sft_mamay_sc_mix_n4.csv) | fine-tuned MamayLM, zero-shot prompts, vote over 4 CoT + 4 program samples | 0.990 | 0.983 | |
-| [`prompt_mamay_sc_mix.csv`](submissions/prompt_mamay_sc_mix.csv) | base MamayLM, 3 few-shot examples, vote over 8 CoT + 8 program samples | 0.958 | 0.958 | |
+| [`sft_mamay_sc_mix_n4.csv`](submissions/sft_mamay_sc_mix_n4.csv) | fine-tuned MamayLM, zero-shot prompts, vote over 4 CoT + 4 program samples | 0.990 | 0.983 | 0.975 |
+| [`prompt_mamay_sc_mix.csv`](submissions/prompt_mamay_sc_mix.csv) | base MamayLM, 3 few-shot examples, vote over 8 CoT + 8 program samples | 0.958 | 0.958 | 0.963 |
 
 The first is the best model on validation; the second is the fallback without fine-tuning.
 

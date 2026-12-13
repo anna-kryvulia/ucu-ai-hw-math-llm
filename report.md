@@ -157,7 +157,7 @@ The final model is MamayLM with the LoRA adapter (link above):
  
 | notebook | where | time |
 |---|---|---|
-| `01_eda.ipynb` | Mac (CPU) | 1 min |
+| `01_eda.ipynb` | Local CPU | 1 min |
 | `02_prompting.ipynb` | Kaggle, GPU T4 x2, Internet on | 8.3 h (5.6 h of it the test run) |
 | `03_finetune.ipynb` (final model) | Kaggle, GPU T4 x2, Internet on | 2.9 h |
 | `04_synthetic.ipynb` (bonus) | Kaggle, GPU T4 x2, Internet on | 2.8 h |

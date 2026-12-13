@@ -7,7 +7,7 @@ date: 2026-12-13
 
 ## Introduction
 
-A small open language model that solves grade-5 math word problems in Ukrainian. Train has 1,526 problems and test has 3,561, in 29 skills. The metric is exact-match accuracy after the answer is put into the canonical format (`1220`, `3.5`, `9/10`). By the rules, test answers can come only from Gemma-3-4B or MamayLM-4B, and Qwen3-8B can be used only as a teacher
+A small open language model that solves grade-5 math word problems in Ukrainian. The metric is exact-match accuracy after the answer is put into the canonical format (`1220`, `3.5`, `9/10`). By the rules, test answers can come only from Gemma-3-4B or MamayLM-4B, and Qwen3-8B can be used only as a teacher
 
 Link to HF:
 https://huggingface.co/kryvulia/MamayLM-4B-uk-math-lora

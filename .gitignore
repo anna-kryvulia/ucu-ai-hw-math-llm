@@ -28,4 +28,5 @@ __pycache__/
 # AI-written study notes: never commit
 /docs/study_notes.md
 
+# Instructions for using Claude: never commit
 CLAUDE.md
